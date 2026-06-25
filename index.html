@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>리스크 스코어카드</title>
+<!-- Telegram script MUST load first, before any other script -->
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root{
+    --bg:#0a0f1e; --panel:#111a30; --panel2:#0d1424;
+    --border:#1f2b47; --text:#e5edff; --muted:#8a9bc4;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;background:var(--bg);color:var(--text);
+    font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;}
+  .mono{font-family:ui-monospace,'SF Mono','Roboto Mono',monospace;font-variant-numeric:tabular-nums;}
+  .wrap{max-width:920px;margin:0 auto;padding:18px 14px 60px;}
+  h1{font-size:21px;font-weight:800;letter-spacing:-.02em;margin:0;}
+  .sub{color:var(--muted);font-size:12px;}
+  .banner{margin-top:10px;font-size:12px;color:#fbbf24;background:rgba(251,191,36,.08);
+    border:1px solid rgba(251,191,36,.25);border-radius:8px;padding:8px 11px;line-height:1.5;}
+  .panel{background:var(--panel);border:1px solid var(--border);border-radius:14px;}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:16px;}
+  .chip{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:10px;cursor:pointer;
+    font-size:13px;font-weight:700;background:var(--panel2);border:1px solid var(--border);color:var(--text);}
+  .chip.on{background:var(--panel);}
+  .dot{width:9px;height:9px;border-radius:99px;flex:0 0 auto;}
+  .xbtn{display:flex;color:var(--muted);padding:1px;}
+  .tin{width:74px;padding:7px 9px;border-radius:9px;background:var(--panel2);
+    border:1px solid var(--border);color:var(--text);font-size:13px;}
+  .add{display:flex;align-items:center;gap:4px;padding:7px 11px;border-radius:9px;background:#1e3a8a;
+    border:1px solid #2b4bb0;color:#dbe7ff;font-size:13px;font-weight:700;cursor:pointer;}
+  .grid{display:grid;grid-template-columns:1fr;gap:14px;margin-top:16px;}
+  .card-h{font-size:13px;font-weight:700;color:var(--muted);padding:0 4px 8px;}
+  .row{padding:9px 0;border-top:1px solid var(--border);}
+  .row-top{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+  .axname{font-size:13.5px;font-weight:600;}
+  .ibtn{display:flex;background:none;border:none;color:var(--muted);cursor:pointer;padding:2px;}
+  .segs{display:flex;gap:4px;}
+  .seg{width:32px;height:30px;border-radius:8px;cursor:pointer;font-weight:800;font-size:13px;
+    background:var(--panel2);color:var(--muted);border:1px solid var(--border);}
+  .anchor{margin-top:8px;font-size:12px;line-height:1.6;color:var(--muted);
+    background:var(--panel2);border-radius:8px;padding:8px 11px;display:none;}
+  .anchor.open{display:block;}
+  table{border-collapse:collapse;width:100%;font-size:12.5px;min-width:360px;}
+  th,td{padding:6px 8px;}
+  .cell{display:inline-block;width:26px;height:24px;line-height:24px;border-radius:6px;
+    font-weight:800;color:#0a0f1e;text-align:center;}
+  .wrow{display:flex;align-items:center;gap:10px;padding:5px 0;}
+  input[type=range]{accent-color:#fbbf24;flex:1;}
+  .ghost{display:flex;align-items:center;gap:5px;background:none;border:1px solid var(--border);
+    border-radius:8px;color:var(--muted);font-size:12px;padding:6px 10px;cursor:pointer;}
+  .toolbar{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;}
+  .save{display:flex;align-items:center;gap:5px;background:#14532d;border:1px solid #1f7a43;
+    border-radius:9px;color:#c7f9d8;font-size:13px;font-weight:700;padding:8px 12px;cursor:pointer;}
+  .foot{color:var(--muted);font-size:11.5px;margin-top:16px;line-height:1.6;}
+  svg text{font-family:'Inter',sans-serif;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap">
+    <h1>리스크 스코어카드</h1>
+    <span class="mono sub">RISK CONSOLE · 1–5</span>
+  </div>
+  <p class="sub" style="margin-top:6px;line-height:1.5">점수가 높을수록 위험·변동성이 큽니다. 종합점수는 축별 가중평균입니다.</p>
+  <div class="banner">시드값(IREN·MU·TSLA)은 예시입니다 — 최신 SI·멀티플·사이클 데이터로 직접 갱신해 쓰세요.</div>
+
+  <div class="chips" id="chips"></div>
+
+  <div class="grid">
+    <div class="panel" style="padding:14px 8px 10px">
+      <div class="card-h" style="padding-left:8px">위험 프로파일 비교</div>
+      <div id="radar" style="display:flex;justify-content:center"></div>
+      <div id="legend" style="display:flex;flex-wrap:wrap;gap:12px;justify-content:center;padding:4px 8px 0"></div>
+    </div>
+
+    <div class="panel" style="padding:14px" id="editor"></div>
+
+    <div class="panel" style="padding:14px">
+      <button class="ibtn" id="wtoggle" style="display:flex;align-items:center;gap:8px;color:var(--text);font-size:14px;font-weight:700;width:100%">
+        <span>⚙︎ 가중치 조정</span><span class="mono sub" id="wsum" style="margin-left:auto"></span>
+      </button>
+      <div id="weights" style="margin-top:12px;display:none"></div>
+    </div>
+
+    <div class="panel" style="padding:14px 6px;overflow-x:auto">
+      <div class="card-h" style="padding-left:10px">종합 비교표</div>
+      <div id="table"></div>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <button class="save" id="save">💾 저장</button>
+    <button class="ghost" id="reset">↺ 가중치 기본값</button>
+  </div>
+
+  <p class="foot">숏스퀴즈 축은 롱 포지션엔 잠재적 상방 연료이자 변동성 신호라, 종합점수엔 "변동성 크기"로만 반영됩니다. 포지션 방향에 따라 해석은 뒤집힐 수 있습니다.</p>
+</div>
+
+<script>
+/* ---------------- Rubric ---------------- */
+const AXES = [
+  {key:"valuation",label:"밸류에이션 선반영",short:"선반영",w:20,
+    a1:"멀티플 5년 하위 25%ile · PEG<1 · 컨센 상향 지속",
+    a3:"멀티플 5년 평균 · PEG 1~1.5 · 컨센 정체",
+    a5:"멀티플 상위 90%ile · PEG>2 · 컨센 피크 후 하향 · sell-the-news"},
+  {key:"squeeze",label:"숏스퀴즈 가능성",short:"숏스퀴즈",w:10,
+    a1:"SI<2% of float · DTC<1 · 차입수수료 정상",
+    a3:"SI 5~10% · DTC 3~5 · 대차잔고 증가",
+    a5:"SI>20% · DTC>7 · 차입수수료 급등 (롱엔 상방 연료, 변동성↑)"},
+  {key:"overhang",label:"오버행·희석",short:"오버행",w:15,
+    a1:"희석 거의 없음 · 자사주 매입",
+    a3:"보통 CB/워런트 · 일부 락업 해제 예정",
+    a5:"잦은 ATM/CB 발행 · 임박한 대량 락업 · 대주주 지속 매도"},
+  {key:"cycle",label:"사이클·디레이팅",short:"디레이팅",w:20,
+    a1:"비경기민감 또는 사이클 저점 · 마진 정상화 여력",
+    a3:"사이클 중립 · 마진 평균",
+    a5:"경기민감+피크 마진+낮은 멀티플(함정) · 업황 전환 신호"},
+  {key:"macro",label:"매크로·듀레이션",short:"듀레이션",w:15,
+    a1:"단기 현금흐름 중심 · 저베타 · 금리노출 낮음",
+    a3:"혼합 듀레이션 · 베타 ~1",
+    a5:"원거리 성장 의존(고듀레이션) · 고베타 · 변동금리 부채 큼"},
+  {key:"quality",label:"이익추정 품질",short:"이익품질",w:12,
+    a1:"추정 분산 작음 · FCF가 순이익 뒷받침 · 가이던스 정확",
+    a3:"추정 분산 보통 · 일부 일회성/환율",
+    a5:"추정 분산 큼 · 비현금·일회성 많음 · 가이던스 빈번한 미스"},
+  {key:"event",label:"이벤트·거버넌스",short:"이벤트",w:8,
+    a1:"규제·소송 낮음 · 지배구조 안정",
+    a3:"관찰 대상 규제 · 관계사 거래 일부",
+    a5:"진행 중 규제·소송 · 단일 키맨 의존 · 지배구조 분쟁"}
+];
+const TCOLORS = ["#38bdf8","#a78bfa","#fbbf24","#f472b6","#34d399","#fb7185"];
+function scoreColor(s){return ["#2dd4bf","#84cc16","#f59e0b","#fb923c","#ef4444"][Math.round(s)-1]||"#475569";}
+function compColor(c){if(c<2)return"#2dd4bf";if(c<2.75)return"#84cc16";if(c<3.5)return"#f59e0b";if(c<4.25)return"#fb923c";return"#ef4444";}
+
+/* ---------------- State ---------------- */
+const SEED = [
+  {name:"IREN",scores:{valuation:4,squeeze:4,overhang:5,cycle:3,macro:4,quality:4,event:3}},
+  {name:"MU",scores:{valuation:2,squeeze:2,overhang:2,cycle:5,macro:3,quality:3,event:2}},
+  {name:"TSLA",scores:{valuation:5,squeeze:3,overhang:2,cycle:3,macro:5,quality:4,event:4}}
+];
+let state = {
+  weights:Object.fromEntries(AXES.map(a=>[a.key,a.w])),
+  tickers:SEED.map((t,i)=>({id:i+1,name:t.name,color:TCOLORS[i],scores:{...t.scores}})),
+  activeId:1, nextId:SEED.length+1, openAnchor:null, showWeights:false
+};
+const wSum=()=>Object.values(state.weights).reduce((a,b)=>a+b,0)||1;
+const composite=t=>AXES.reduce((a,x)=>a+(t.scores[x.key]||0)*state.weights[x.key],0)/wSum();
+const active=()=>state.tickers.find(t=>t.id===state.activeId)||state.tickers[0];
+
+/* ---------------- Radar (hand-drawn SVG) ---------------- */
+function radarSVG(){
+  const W=300,H=300,cx=150,cy=152,R=104,n=AXES.length;
+  const ang=i=>-Math.PI/2 + i*2*Math.PI/n;
+  const pt=(i,s)=>[cx+R*(s/5)*Math.cos(ang(i)), cy+R*(s/5)*Math.sin(ang(i))];
+  let g="";
+  for(let lvl=1;lvl<=5;lvl++){
+    let pts=AXES.map((_,i)=>pt(i,lvl).join(",")).join(" ");
+    g+=`<polygon points="${pts}" fill="none" stroke="#27345a" stroke-width="1"/>`;
+  }
+  AXES.forEach((_,i)=>{const[x,y]=pt(i,5);g+=`<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="#27345a" stroke-width="1"/>`;});
+  let polys="";
+  state.tickers.forEach(t=>{
+    const pts=AXES.map((a,i)=>pt(i,t.scores[a.key]||0).join(",")).join(" ");
+    polys+=`<polygon points="${pts}" fill="${t.color}" fill-opacity="0.14" stroke="${t.color}" stroke-width="2"/>`;
+  });
+  let labels="";
+  AXES.forEach((a,i)=>{
+    const[x,y]=pt(i,5.75);
+    const anchor=Math.abs(x-cx)<10?"middle":(x<cx?"end":"start");
+    labels+=`<text x="${x}" y="${y+3}" fill="#8a9bc4" font-size="10.5" text-anchor="${anchor}">${a.short}</text>`;
+  });
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:330px">${g}${polys}${labels}</svg>`;
+}
+
+/* ---------------- Render ---------------- */
+function render(){
+  // chips
+  document.getElementById("chips").innerHTML =
+    state.tickers.map(t=>{
+      const c=composite(t),on=t.id===state.activeId;
+      return `<div class="chip ${on?'on':''}" data-pick="${t.id}" style="border-color:${on?t.color:'var(--border)'}">
+        <span class="dot" style="background:${t.color}"></span>${t.name}
+        <span class="mono" style="color:${compColor(c)};font-weight:800">${c.toFixed(2)}</span>
+        <span class="xbtn" data-del="${t.id}">✕</span></div>`;
+    }).join("") +
+    `<div style="display:flex;gap:6px;align-items:center">
+      <input class="tin" id="newt" placeholder="티커" maxlength="6"/>
+      <button class="add" id="addbtn">＋ 추가</button></div>`;
+
+  // radar + legend
+  document.getElementById("radar").innerHTML = radarSVG();
+  document.getElementById("legend").innerHTML = state.tickers.map(t=>
+    `<span style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)">
+      <span class="dot" style="background:${t.color}"></span>${t.name}</span>`).join("");
+
+  // editor
+  const a=active();
+  if(a){
+    document.getElementById("editor").innerHTML =
+      `<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:8px">
+        <div style="display:flex;align-items:center;gap:9px">
+          <span class="dot" style="background:${a.color};width:11px;height:11px"></span>
+          <span style="font-size:17px;font-weight:800">${a.name}</span>
+          <span class="sub">점수 입력</span></div>
+        <div style="display:flex;align-items:center;gap:7px">
+          <span class="sub">종합</span>
+          <span class="mono" style="font-size:20px;font-weight:800;color:${compColor(composite(a))}">${composite(a).toFixed(2)}</span>
+          <span class="sub">/5</span></div></div>` +
+      AXES.map(ax=>{
+        const v=a.scores[ax.key],open=state.openAnchor===ax.key;
+        const segs=[1,2,3,4,5].map(nn=>{
+          const sel=v===nn;
+          return `<button class="seg mono" data-score="${ax.key}:${nn}"
+            style="${sel?`background:${scoreColor(nn)};color:#0a0f1e;border-color:${scoreColor(nn)}`:''}">${nn}</button>`;
+        }).join("");
+        return `<div class="row">
+          <div class="row-top">
+            <div style="display:flex;align-items:center;gap:6px">
+              <span class="axname">${ax.label}</span>
+              <button class="ibtn" data-anchor="${ax.key}" style="${open?'color:#38bdf8':''}">ⓘ</button>
+              <span class="mono sub">w${state.weights[ax.key]}</span></div>
+            <div class="segs">${segs}</div></div>
+          <div class="anchor ${open?'open':''}">
+            <div><b style="color:#2dd4bf">1점</b> · ${ax.a1}</div>
+            <div><b style="color:#f59e0b">3점</b> · ${ax.a3}</div>
+            <div><b style="color:#ef4444">5점</b> · ${ax.a5}</div></div></div>`;
+      }).join("");
+  }
+
+  // weights
+  document.getElementById("wsum").textContent = "합 "+wSum();
+  document.getElementById("weights").style.display = state.showWeights?"block":"none";
+  document.getElementById("weights").innerHTML =
+    AXES.map(ax=>`<div class="wrow">
+      <span style="font-size:12.5px;width:92px">${ax.short}</span>
+      <input type="range" min="0" max="30" value="${state.weights[ax.key]}" data-weight="${ax.key}"/>
+      <span class="mono sub" style="width:30px;text-align:right">${Math.round(state.weights[ax.key]/wSum()*100)}%</span>
+    </div>`).join("");
+
+  // table
+  let head=`<th style="text-align:left;color:var(--muted)">축</th>`+
+    state.tickers.map(t=>`<th style="color:${t.color};font-weight:800;text-align:center">${t.name}</th>`).join("");
+  let body=AXES.map(ax=>`<tr><td>${ax.short}</td>`+
+    state.tickers.map(t=>{const s=t.scores[ax.key]||0;
+      return `<td style="text-align:center"><span class="cell" style="background:${scoreColor(s)}">${s}</span></td>`;}).join("")+`</tr>`).join("");
+  let comp=`<tr><td style="font-weight:800;border-top:1px solid var(--border)">종합</td>`+
+    state.tickers.map(t=>{const c=composite(t);
+      return `<td style="text-align:center;border-top:1px solid var(--border)"><b style="font-size:15px;color:${compColor(c)}">${c.toFixed(2)}</b></td>`;}).join("")+`</tr>`;
+  document.getElementById("table").innerHTML = `<table class="mono"><thead><tr>${head}</tr></thead><tbody>${body}${comp}</tbody></table>`;
+}
+
+/* ---------------- Events (delegated) ---------------- */
+document.addEventListener("click",e=>{
+  const t=e.target;
+  if(t.dataset.del){e.stopPropagation();
+    state.tickers=state.tickers.filter(x=>x.id!=t.dataset.del);
+    if(active()&&state.activeId==t.dataset.del&&state.tickers[0])state.activeId=state.tickers[0].id;
+    return render();}
+  if(t.closest("[data-pick]")&&!t.dataset.del){state.activeId=+t.closest("[data-pick]").dataset.pick;return render();}
+  if(t.id==="addbtn"){addTicker();return;}
+  if(t.dataset.score){const[k,n]=t.dataset.score.split(":");active().scores[k]=+n;return render();}
+  if(t.dataset.anchor){state.openAnchor=state.openAnchor===t.dataset.anchor?null:t.dataset.anchor;return render();}
+  if(t.id==="wtoggle"||t.closest("#wtoggle")){state.showWeights=!state.showWeights;return render();}
+  if(t.id==="reset"){state.weights=Object.fromEntries(AXES.map(a=>[a.key,a.w]));return render();}
+  if(t.id==="save"){save();return;}
+});
+document.addEventListener("input",e=>{
+  if(e.target.dataset.weight){state.weights[e.target.dataset.weight]=+e.target.value;render();}
+});
+document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="newt")addTicker();});
+function addTicker(){
+  const inp=document.getElementById("newt"); if(!inp)return;
+  const name=(inp.value||"").trim().toUpperCase();
+  if(!name||state.tickers.some(t=>t.name===name))return;
+  const t={id:state.nextId,name,color:TCOLORS[state.tickers.length%TCOLORS.length],
+    scores:Object.fromEntries(AXES.map(a=>[a.key,3]))};
+  state.tickers.push(t); state.activeId=state.nextId; state.nextId++; render();
+}
+
+/* ---------------- Persistence (Telegram CloudStorage → localStorage) ---------------- */
+const tg = window.Telegram && window.Telegram.WebApp;
+const KEY="risk_scorecard_v1";
+function payload(){return JSON.stringify({weights:state.weights,tickers:state.tickers,nextId:state.nextId});}
+function save(){
+  const data=payload();
+  if(tg&&tg.CloudStorage){tg.CloudStorage.setItem(KEY,data,()=>flash("저장됨"));}
+  else{try{localStorage.setItem(KEY,data);flash("저장됨");}catch(_){flash("저장 실패");}}
+  if(tg&&tg.HapticFeedback)tg.HapticFeedback.notificationOccurred("success");
+}
+function load(cb){
+  if(tg&&tg.CloudStorage){tg.CloudStorage.getItem(KEY,(_,v)=>{apply(v);cb();});}
+  else{let v=null;try{v=localStorage.getItem(KEY);}catch(_){}; apply(v); cb();}
+}
+function apply(v){ if(!v)return; try{const d=JSON.parse(v);
+  if(d.tickers&&d.tickers.length){state.weights=d.weights||state.weights;
+    state.tickers=d.tickers; state.nextId=d.nextId||(Math.max(...d.tickers.map(t=>t.id))+1);
+    state.activeId=d.tickers[0].id;}}catch(_){}}
+function flash(msg){const b=document.getElementById("save");const o=b.textContent;b.textContent="✓ "+msg;setTimeout(()=>b.textContent=o,1200);}
+
+/* ---------------- Telegram init ---------------- */
+if(tg){ tg.ready(); tg.expand(); try{tg.setHeaderColor("#0a0f1e");tg.setBackgroundColor("#0a0f1e");}catch(_){}}
+load(render);
+</script>
+</body>
+</html>
